@@ -27,6 +27,7 @@ import { CalendarView } from "./CalendarView";
 import { ContactSheet, ContactsView, daysUntilDue } from "./Contacts";
 import { EventSheet, EventsView } from "./Events";
 import { GiftCardSheet, GiftCardsView } from "./GiftCards";
+import { PackingView } from "./Packing";
 import TaskSheet from "./TaskSheet";
 import SettingsSheet from "./SettingsSheet";
 import { BookingSheet } from "./BookingSheet";
@@ -66,6 +67,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "events", label: "Events" },
   { id: "trips", label: "Trips" },
   { id: "tracking", label: "Upcoming" },
+  { id: "packing", label: "Packing" },
   { id: "people", label: "Stay in touch" },
   { id: "cards", label: "Gift cards" },
 ];
@@ -633,6 +635,7 @@ export default function Dashboard({ user, initialTasks, initialTrips, initialSet
     }).length,
     cards: cards.filter((c) => c.status === "active").length,
     tracking: trackingCount(data),
+    packing: 0,
   };
 
   function newForTab() {
@@ -736,6 +739,11 @@ export default function Dashboard({ user, initialTasks, initialTrips, initialSet
                 <ToBookView data={data} actions={actions} />
               </section>
             </>
+          )}
+          {tab === "packing" && (
+            <section className="card-surface">
+              <PackingView />
+            </section>
           )}
           {tab === "people" && (
             <ContactsView contacts={contacts} now={now} tz={tz} onOpen={actions.openContact} onLog={actions.logContact} onNew={actions.newContact} />

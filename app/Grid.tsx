@@ -7,6 +7,7 @@ import { DayView } from "./DayView";
 import { TopInfo } from "./TopInfo";
 import { ContactsView } from "./Contacts";
 import { EventsView } from "./Events";
+import { CompletedView } from "./Completed";
 import { GiftCardsView } from "./GiftCards";
 import { PackingView } from "./Packing";
 import { BriefView } from "./Brief";
@@ -33,7 +34,7 @@ const MIN_W = 3;
 const MIN_H = 2;
 const STORE_KEY = "tasks.grid.v3";
 
-export type BoxView = "today" | "tasks" | "summary" | "urgent" | "calendar" | "day" | "events" | "trips" | "tracking" | "tobook" | "people" | "cards" | "packing" | "brief" | `cat:${string}`;
+export type BoxView = "today" | "tasks" | "done" | "summary" | "urgent" | "calendar" | "day" | "events" | "trips" | "tracking" | "tobook" | "people" | "cards" | "packing" | "brief" | `cat:${string}`;
 export type Box = { id: string; view: BoxView; x: number; y: number; w: number; h: number };
 
 const DEFAULT_LAYOUT: Box[] = [
@@ -52,6 +53,7 @@ const BASE_VIEWS: { view: BoxView; label: string }[] = [
   { view: "today", label: "Today's to-do" },
   { view: "brief", label: "Daily summary" },
   { view: "tasks", label: "All tasks" },
+  { view: "done", label: "Completed tasks" },
   { view: "urgent", label: "Urgent" },
   { view: "summary", label: "Summary numbers" },
   { view: "calendar", label: "Calendar" },
@@ -268,7 +270,7 @@ export function GridWorkspace({ initialLayout, data, actions, onToast, topAction
     const cats = data.categories.filter((c) => c !== "trip").map((c) => ({ view: `cat:${c}` as BoxView, label: categoryInfo(c).label }));
     const tripPrep = data.categories.includes("trip") ? [{ view: "cat:trip" as BoxView, label: "Trip prep tasks" }] : [];
     return [
-      { label: "Tasks", options: base(["today", "brief", "tasks", "urgent", "summary"]) },
+      { label: "Tasks", options: base(["today", "brief", "tasks", "done", "urgent", "summary"]) },
       { label: "Task categories", options: cats },
       { label: "Calendar", options: base(["calendar", "day", "events"]) },
       { label: "Travel", options: [...base(["trips", "tracking", "tobook", "packing"]), ...tripPrep] },
@@ -399,6 +401,8 @@ function BoxContent({ view, data, actions, px, hasDayView }: { view: BoxView; da
       return <TodayList data={data} actions={actions} compact={!roomy} />;
     case "tasks":
       return <TasksTab data={data} actions={actions} noStats />;
+    case "done":
+      return <CompletedView data={data} actions={actions} compact={!roomy} />;
     case "urgent":
       return <UrgentCallout data={data} actions={actions} bare />;
     case "summary":

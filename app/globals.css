@@ -2701,3 +2701,16 @@ button.info-tile:hover {
   background: var(--surface);
   font-size: 14px;
 }
+
+/* Completed tasks: a search box over the list, and "Show more" for older ones. */
+.completed-search {
+  margin: 0 0 8px;
+}
+.completed-search input {
+  border-style: solid;
+  padding-right: 10px;
+}
+.show-more {
+  display: block;
+  margin: 8px auto 0;
+}

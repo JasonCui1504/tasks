@@ -94,6 +94,26 @@ export async function listTasks(owner: string): Promise<Task[]> {
   return rs.rows.map(rowToTask);
 }
 
+/**
+ * Everything ticked off, newest first, for the Completed view: finished tasks
+ * (all time, not just the 30 days `listTasks` keeps) and repeating tasks at
+ * their latest completion (they roll on and stay open, so only the last one is known).
+ * Subscriptions and anything that renews on its own are left out: they roll
+ * forward in the cron, not because you did them.
+ */
+export async function listCompleted(owner: string, limit = 500): Promise<Task[]> {
+  const db = await getDb();
+  const rs = await db.execute({
+    sql: `SELECT * FROM tasks WHERE owner = ?
+            AND category != 'subscription'
+            AND (status = 'done' OR (repeat_unit != 'none' AND auto_renew = 0 AND last_done_at IS NOT NULL))
+          ORDER BY COALESCE(completed_at, last_done_at) DESC, id DESC
+          LIMIT ?`,
+    args: [owner, limit],
+  });
+  return rs.rows.map(rowToTask);
+}
+
 export async function getTask(owner: string, id: number): Promise<Task | null> {
   const db = await getDb();
   const rs = await db.execute({ sql: "SELECT * FROM tasks WHERE owner = ? AND id = ?", args: [owner, id] });

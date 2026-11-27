@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { daysBetween, localDateKey, money, monthlyCost } from "@/lib/time";
-import { URGENCIES, categoryInfo, isSubscription, isTodo } from "@/lib/types";
+import { URGENCIES, categoryInfo, isSubscription, isTodo, type Task } from "@/lib/types";
+import { CompletedView } from "./Completed";
 import { BUCKET_LABELS, BUCKET_ORDER, Chip, Stat, TaskRow, bucketOf, byDue, type Actions, type Data } from "./shared";
 
 export type When = "all" | "overdue" | "today" | "week";
@@ -62,14 +63,21 @@ export function TasksTab({ data, actions, noStats }: { data: Data; actions: Acti
     return m;
   }, [open]);
 
-  const visible = useMemo(() => {
-    const pool = showDone ? tasks.filter((t) => t.status === "done") : open;
-    return pool.filter((t) => {
+  /** The category and urgency filters, shared by the to-do list and the Completed list. */
+  const matches = useCallback(
+    (t: Task) => {
       // Reminders (subscriptions) only show when you pick their category.
       if (category === "all" && isSubscription(t)) return false;
       if (category !== "all" && t.category !== category && !(category === "trip" && t.tripId != null)) return false;
-      if (t.urgency < minUrgency) return false;
-      if (!showDone && when !== "all") {
+      return t.urgency >= minUrgency;
+    },
+    [category, minUrgency],
+  );
+
+  const visible = useMemo(() => {
+    return open.filter((t) => {
+      if (!matches(t)) return false;
+      if (when !== "all") {
         const b = bucketOf(t, now, tz);
         if (when === "overdue" && b !== "overdue") return false;
         if (when === "today" && b !== "today" && b !== "overdue") return false;
@@ -77,13 +85,9 @@ export function TasksTab({ data, actions, noStats }: { data: Data; actions: Acti
       }
       return true;
     });
-  }, [tasks, open, showDone, category, minUrgency, when, now, tz]);
+  }, [open, matches, when, now, tz]);
 
   const groups = useMemo(() => {
-    if (showDone) {
-      const done = [...visible].sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""));
-      return done.length ? [{ key: "done", label: "Completed in the last 30 days", items: done }] : [];
-    }
     if (sort === "urgency") {
       return [...URGENCIES]
         .reverse()
@@ -95,7 +99,7 @@ export function TasksTab({ data, actions, noStats }: { data: Data; actions: Acti
       label: BUCKET_LABELS[b],
       items: visible.filter((t) => bucketOf(t, now, tz) === b).sort((a, c) => (b === "none" ? c.urgency - a.urgency || a.id - c.id : byDue(a, c))),
     })).filter((g) => g.items.length);
-  }, [visible, sort, showDone, now, tz]);
+  }, [visible, sort, now, tz]);
 
   const recurring = useMemo(() => {
     if (category !== "subscription" && category !== "payment") return null;
@@ -145,18 +149,21 @@ export function TasksTab({ data, actions, noStats }: { data: Data; actions: Acti
       </nav>
 
       <div className="toolbar">
-        <div className="seg" role="group" aria-label="Sort">
-          <button className={sort === "due" ? "on" : ""} onClick={() => setSort("due")}>By date</button>
-          <button className={sort === "urgency" ? "on" : ""} onClick={() => setSort("urgency")}>By urgency</button>
+        <div className="seg" role="group" aria-label="Show">
+          <button className={!showDone ? "on" : ""} aria-pressed={!showDone} onClick={() => setShowDone(false)}>To do</button>
+          <button className={showDone ? "on" : ""} aria-pressed={showDone} onClick={() => setShowDone(true)}>Completed</button>
         </div>
+        {!showDone && (
+          <div className="seg" role="group" aria-label="Sort">
+            <button className={sort === "due" ? "on" : ""} onClick={() => setSort("due")}>By date</button>
+            <button className={sort === "urgency" ? "on" : ""} onClick={() => setSort("urgency")}>By urgency</button>
+          </div>
+        )}
         <select value={minUrgency} onChange={(e) => setMinUrgency(Number(e.target.value))} aria-label="Minimum urgency">
           <option value={0}>Any urgency</option>
           <option value={2}>High &amp; critical</option>
           <option value={3}>Critical only</option>
         </select>
-        <label className="toggle">
-          <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> Done
-        </label>
         {filtering && (
           <button className="link" onClick={() => { setCategory("all"); setWhen("all"); setMinUrgency(0); }}>
             Clear filters
@@ -164,41 +171,47 @@ export function TasksTab({ data, actions, noStats }: { data: Data; actions: Acti
         )}
       </div>
 
-      {recurring && (
-        <p className="recurring">
-          {recurring.count} recurring {category === "subscription" ? "subscriptions" : "payments"} ≈ <strong>{money(recurring.perMonth)}</strong>/month · {money(recurring.perMonth * 12)}/year
-        </p>
-      )}
+      {showDone ? (
+        <CompletedView data={data} actions={actions} filter={matches} />
+      ) : (
+        <>
+          {recurring && (
+            <p className="recurring">
+              {recurring.count} recurring {category === "subscription" ? "subscriptions" : "payments"} ≈ <strong>{money(recurring.perMonth)}</strong>/month · {money(recurring.perMonth * 12)}/year
+            </p>
+          )}
 
-      <div className="list">
-        {groups.length === 0 && (
-          <div className="empty">
-            <p>{showDone ? "Nothing completed recently." : filtering ? "Nothing matches these filters." : "All clear. Nothing outstanding."}</p>
-            {!showDone && <button className="btn" onClick={() => actions.newTask()}>Add a task</button>}
+          <div className="list">
+            {groups.length === 0 && (
+              <div className="empty">
+                <p>{filtering ? "Nothing matches these filters." : "All clear. Nothing outstanding."}</p>
+                <button className="btn" onClick={() => actions.newTask()}>Add a task</button>
+              </div>
+            )}
+            {groups.map((g) => (
+              <section key={g.key} className="group">
+                <h2 className={g.key === "overdue" ? "danger" : ""}>
+                  {g.label} <span className="muted">{g.items.length}</span>
+                </h2>
+                <ul>
+                  {g.items.map((t) => (
+                    <TaskRow
+                      key={t.id}
+                      task={t}
+                      now={now}
+                      tz={tz}
+                      trip={t.tripId != null ? trips.find((x) => x.id === t.tripId) : undefined}
+                      onToggle={() => actions.toggleTask(t)}
+                      onOpen={() => actions.openTask(t)}
+                      onDefer={() => actions.deferTask(t, 24 * 60)}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
-        )}
-        {groups.map((g) => (
-          <section key={g.key} className="group">
-            <h2 className={g.key === "overdue" ? "danger" : ""}>
-              {g.label} <span className="muted">{g.items.length}</span>
-            </h2>
-            <ul>
-              {g.items.map((t) => (
-                <TaskRow
-                  key={t.id}
-                  task={t}
-                  now={now}
-                  tz={tz}
-                  trip={t.tripId != null ? trips.find((x) => x.id === t.tripId) : undefined}
-                  onToggle={() => actions.toggleTask(t)}
-                  onOpen={() => actions.openTask(t)}
-                  onDefer={() => actions.deferTask(t, 24 * 60)}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+        </>
+      )}
     </>
   );
 }
