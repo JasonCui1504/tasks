@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { daysBetween, formatDateKey, formatDue, localDateKey, money } from "@/lib/time";
+import { formatDateKey, formatDue, localDateKey, money } from "@/lib/time";
 import {
   CATEGORIES,
   isSubscription,
@@ -24,18 +24,18 @@ import {
 } from "@/lib/types";
 import { api } from "./api-client";
 import { CalendarView } from "./CalendarView";
-import { ContactSheet, ContactsView, daysUntilDue } from "./Contacts";
+import { ContactSheet, ContactsView } from "./Contacts";
 import { EventSheet, EventsView } from "./Events";
 import { GiftCardSheet, GiftCardsView } from "./GiftCards";
 import { PackingView } from "./Packing";
 import TaskSheet from "./TaskSheet";
 import SettingsSheet from "./SettingsSheet";
 import { BookingSheet } from "./BookingSheet";
-import { ToBookView, TrackingView, trackingCount } from "./Tracking";
+import { ToBookView, TrackingView } from "./Tracking";
 import { TripsView } from "./Trips";
-import { UrgentCallout } from "./Urgent";
 import { GridWorkspace } from "./Grid";
-import { TasksTab, taskCounts } from "./TasksTab";
+import { TasksTab } from "./TasksTab";
+import { MoreMenu, PhoneNav, TabHead, TabSwitch, TABS } from "./PhoneNav";
 import { TodayList } from "./Today";
 import { BriefSheet, defaultBriefMode } from "./Brief";
 import type { BriefMode } from "@/lib/brief";
@@ -59,18 +59,6 @@ type Props = {
   travel: { configured: boolean; url: string };
 };
 
-// The phone view: a fixed set of tabs, today's to-do list first.
-const TABS: { id: Tab; label: string }[] = [
-  { id: "today", label: "Today" },
-  { id: "tasks", label: "All tasks" },
-  { id: "calendar", label: "Calendar" },
-  { id: "events", label: "Events" },
-  { id: "trips", label: "Trips" },
-  { id: "tracking", label: "Upcoming" },
-  { id: "packing", label: "Packing" },
-  { id: "people", label: "Stay in touch" },
-  { id: "cards", label: "Gift cards" },
-];
 const TAB_KEY = "tasks.tab";
 
 const browserTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -163,6 +151,7 @@ export default function Dashboard({ user, initialTasks, initialTrips, initialSet
 
   const setTab = useCallback((next: Tab) => {
     setTabState(next);
+    window.scrollTo(0, 0);
     try {
       localStorage.setItem(TAB_KEY, next);
     } catch {}
@@ -178,11 +167,11 @@ export default function Dashboard({ user, initialTasks, initialTrips, initialSet
     const brief = params.get("brief");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reading the URL only works after mount
     if (brief === "morning" || brief === "evening") setBriefOpen(brief);
-    let next: Tab | null = TABS.some((t) => t.id === wanted) ? wanted : null;
+    let next: Tab | null = wanted && Object.hasOwn(TABS, wanted) ? wanted : null;
     if (!next && !taskId && !tripId && !eventId && !cardId && !personId && !bookingId) {
       try {
         const saved = localStorage.getItem(TAB_KEY) as Tab | null;
-        if (TABS.some((t) => t.id === saved)) next = saved;
+        if (saved && Object.hasOwn(TABS, saved)) next = saved;
       } catch {}
     }
     if (taskId) {
@@ -234,10 +223,6 @@ export default function Dashboard({ user, initialTasks, initialTrips, initialSet
   }, [toast]);
 
   const open = useMemo(() => tasks.filter((t) => t.status === "open"), [tasks]);
-
-  useEffect(() => {
-    setBadge(open.filter((t) => !isSubscription(t) && ["overdue", "today"].includes(bucketOf(t, now, tz))).length);
-  }, [open, now, tz]);
 
   // Built-in categories in a fixed order, then any custom ones in use.
   const categoryList = useMemo(() => {
@@ -616,27 +601,16 @@ export default function Dashboard({ user, initialTasks, initialTrips, initialSet
     [reopen, complete, acknowledge, defer, unquiet, addTask, logContactToday, setTab, replace],
   );
 
-  // ---- tab counts ----
+  /** To do now, for the Today tab's badge (the same as the app icon's). */
+  const counts = useMemo(() => {
+    const buckets = open.filter((t) => !isSubscription(t)).map((t) => bucketOf(t, now, tz));
+    const overdue = buckets.filter((b) => b === "overdue").length;
+    return { overdue, today: overdue + buckets.filter((b) => b === "today").length };
+  }, [open, now, tz]);
 
-  const today = localDateKey(now, tz);
-  const counts = useMemo(() => taskCounts(data), [data]);
-  const tabCount: Record<Tab, number> = {
-    today: counts.overdue + counts.today,
-    tasks: 0,
-    calendar: 0,
-    events: events.filter((e) => {
-      const d = daysBetween(today, localDateKey(new Date(e.startsAt), tz));
-      return d >= 0 && d <= 7;
-    }).length,
-    trips: trips.length,
-    people: contacts.filter((c) => {
-      const d = daysUntilDue(c, today);
-      return d == null || d <= 0;
-    }).length,
-    cards: cards.filter((c) => c.status === "active").length,
-    tracking: trackingCount(data),
-    packing: 0,
-  };
+  useEffect(() => {
+    setBadge(counts.today);
+  }, [counts.today]);
 
   function newForTab() {
     if (tab === "cards") actions.newCard();
@@ -682,39 +656,27 @@ export default function Dashboard({ user, initialTasks, initialTrips, initialSet
       {/* Phone: a set view — today's to-do list first, then a tab for everything else. */}
       <div className="workspace mobile-only">
         <header className="topbar">
-          <div className="brand">
-            <h1>{TABS.find((t) => t.id === tab)!.label}</h1>
-            <p className="muted small">{dateLine}</p>
-          </div>
+          <TabHead tab={tab} dateLine={dateLine} onTab={setTab} />
           <div className="top-actions">
             {topActions}
-            <button className="btn primary" onClick={newForTab}>
-              <span aria-hidden>+</span> New
-            </button>
+            {/* A packing list has its own add boxes. */}
+            {tab !== "packing" && (
+              <button className="btn primary" onClick={newForTab}>
+                <span aria-hidden>+</span> New
+              </button>
+            )}
           </div>
         </header>
 
-        <TopInfo data={data} compact />
-
-        <nav className="tabs" role="tablist" aria-label="Views">
-          {TABS.map((t) => (
-            <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>
-              {t.label}
-              {tabCount[t.id] > 0 && <span className={`tab-count ${t.id === "today" && counts.overdue ? "alert" : ""}`}>{tabCount[t.id]}</span>}
-            </button>
-          ))}
-        </nav>
+        {/* Hidden rather than unmounted off Today, so the weather isn't fetched again each time. */}
+        <div hidden={tab !== "today"}>
+          <TopInfo data={data} compact />
+        </div>
+        <TabSwitch tab={tab} onTab={setTab} />
 
         <main className="ws-main">
-          <UrgentCallout data={data} actions={actions} />
-          {tab === "today" && (
-            <>
-              <button className="brief-link" onClick={() => setBriefOpen(defaultBriefMode(new Date(), tz))}>
-                📋 Daily summary <span className="muted">— today, bills &amp; renewals, the week ahead</span>
-              </button>
-              <TodayList data={data} actions={actions} />
-            </>
-          )}
+          {tab === "today" && <TodayList data={data} actions={actions} />}
+          {tab === "more" && <MoreMenu data={data} onTab={setTab} onBrief={() => setBriefOpen(defaultBriefMode(new Date(), tz))} />}
           {tab === "tasks" && <TasksTab data={data} actions={actions} />}
           {tab === "calendar" && (
             <>
@@ -750,6 +712,8 @@ export default function Dashboard({ user, initialTasks, initialTrips, initialSet
           )}
           {tab === "cards" && <GiftCardsView cards={cards} now={now} tz={tz} onOpen={actions.openCard} onNew={actions.newCard} />}
         </main>
+
+        <PhoneNav tab={tab} onTab={setTab} todayCount={counts.today} overdue={counts.overdue > 0} />
       </div>
 
       {editing && (

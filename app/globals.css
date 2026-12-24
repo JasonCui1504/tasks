@@ -848,48 +848,8 @@ a {
   background: color-mix(in srgb, var(--accent) 55%, var(--accent-dim));
 }
 
-/* ---------- tabs ---------- */
-/* Underlined, like the nav on jascui.com. */
+/* ---------- counts ---------- */
 
-.tabs {
-  display: flex;
-  gap: 22px;
-  border-bottom: 1px solid var(--line);
-  margin: -4px 0 18px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tabs::-webkit-scrollbar {
-  display: none;
-}
-.tabs button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 10px 0 12px;
-  font-size: 15px;
-  letter-spacing: 0.02em;
-  color: var(--muted);
-  white-space: nowrap;
-  transition: color 0.2s;
-}
-.tabs button:hover {
-  color: var(--subtle);
-}
-.tabs button.on {
-  color: var(--text);
-}
-.tabs button.on::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent);
-}
 .tab-count {
   font-size: 11px;
   font-weight: 600;
@@ -1074,107 +1034,6 @@ a {
   font-size: 14px;
 }
 
-@media (max-width: 600px) {
-  .tabs {
-    gap: 18px;
-  }
-  .tabs button {
-    font-size: 14px;
-  }
-}
-
-/* ---------- urgent callout ---------- */
-
-.callout {
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  padding: 14px 18px;
-  margin-bottom: 16px;
-}
-.callout.urgent {
-  border-color: color-mix(in srgb, var(--u3) 55%, var(--line));
-  background: color-mix(in srgb, var(--u3) 9%, var(--surface));
-}
-.callout.calm {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.callout-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #4fae6e;
-  box-shadow: 0 0 0 4px color-mix(in srgb, #4fae6e 18%, transparent);
-  flex: none;
-}
-.callout-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-.callout-title {
-  font-weight: 500;
-  font-size: 15px;
-}
-.callout.urgent .callout-title {
-  color: #ff8a8d;
-}
-.callout-count {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 1px 7px;
-  border-radius: 999px;
-  margin-left: 6px;
-  background: color-mix(in srgb, var(--u3) 22%, transparent);
-  color: #ffb3b5;
-}
-.callout-sub {
-  display: block;
-  color: var(--muted);
-  font-size: 13px;
-}
-.callout-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 2px 18px;
-}
-.callout-list button {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  width: 100%;
-  text-align: left;
-  padding: 6px 6px;
-  margin: 0 -6px;
-  border-radius: 8px;
-}
-.callout-list button:hover {
-  background: color-mix(in srgb, var(--u3) 8%, transparent);
-}
-.callout-item {
-  display: block;
-  font-size: 14px;
-}
-.bullet {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  margin-top: 7px;
-  flex: none;
-}
-.bullet.red {
-  background: var(--u3);
-}
-.bullet.amber {
-  background: var(--u2);
-}
 
 /* ---------- box chrome (shared by grid boxes) ---------- */
 
@@ -1791,10 +1650,6 @@ a {
   border-radius: 10px;
   overflow: hidden;
 }
-.box:has(.callout.urgent) .box-inner {
-  border-color: color-mix(in srgb, var(--u3) 55%, var(--line));
-  background: color-mix(in srgb, var(--u3) 9%, var(--surface));
-}
 .box-head {
   flex: none;
   display: flex;
@@ -1805,9 +1660,6 @@ a {
   cursor: grab;
   user-select: none;
   touch-action: none;
-}
-.box:has(.callout.urgent) .box-head {
-  border-bottom-color: color-mix(in srgb, var(--u3) 30%, var(--line));
 }
 .grip {
   color: var(--muted);
@@ -1999,19 +1851,8 @@ a {
 }
 
 /* Contents inside a box sit tighter. */
-.callout.bare {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  margin: 0;
-  border-radius: 0;
-}
 .box-body .stats {
   margin-bottom: 0;
-}
-.box-body > .stats:only-child {
-  height: 100%;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .box-body .stats .stat {
   padding: 10px 12px;
@@ -2137,10 +1978,6 @@ button.info-tile:hover {
 .top-info.compact .greeting {
   font-size: 16px;
   color: var(--subtle);
-}
-.top-info.compact .info-strip {
-  margin: 0 -16px;
-  padding: 0 16px;
 }
 
 /* ---------- day view ---------- */
@@ -2690,17 +2527,6 @@ button.info-tile:hover {
 .mini-meta.warn {
   color: var(--u2);
 }
-.brief-link {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 10px 12px;
-  margin-bottom: 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  font-size: 14px;
-}
 
 /* Completed tasks: a search box over the list, and "Show more" for older ones. */
 .completed-search {
@@ -2713,4 +2539,115 @@ button.info-tile:hover {
 .show-more {
   display: block;
   margin: 8px auto 0;
+}
+
+/* ---------- phone: bottom tabs and the More page ---------- */
+
+.phone-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 0 max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.phone-nav button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 0 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.phone-nav button.on {
+  color: var(--text);
+}
+.phone-nav .tab-count {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 6px);
+}
+.tab-switch {
+  margin-bottom: 14px;
+}
+.tab-switch button {
+  height: 32px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.more-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  text-align: left;
+}
+.more-row .mini-title {
+  display: block;
+  font-size: 16px;
+}
+.city-lines {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.city-line {
+  flex: none;
+}
+/* Keep messages above the bottom tabs. */
+@media (max-width: 899px) {
+  .toast {
+    bottom: calc(env(safe-area-inset-bottom) + 72px);
+  }
+}
+
+/* ---------- today: rows ---------- */
+
+.today-event > button:first-child {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+  margin: 6px 0;
+}
+.mobile-only .today-list .mini-row > button:first-child {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.mobile-only .today-list .mini-title {
+  font-size: 15px;
+}
+.today-list > .link {
+  justify-self: start;
+}
+
+/* ---------- task form: the folded part ---------- */
+
+.more-toggle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  color: #7fb894;
+  font-size: 14px;
+}
+.more-toggle .muted {
+  text-align: right;
+}
+.field-label + .quick-dates,
+.row2.when + .quick-dates {
+  margin-top: 2px;
 }

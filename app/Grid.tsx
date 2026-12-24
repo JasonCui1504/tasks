@@ -14,11 +14,11 @@ import { BriefView } from "./Brief";
 import { CardsPanel, CategoryPanel, EventsPanel, PeoplePanel } from "./Panels";
 import type { Actions, Data } from "./shared";
 import { api } from "./api-client";
-import { SummaryStats, TasksTab } from "./TasksTab";
+import { TasksTab } from "./TasksTab";
 import { TodayList } from "./Today";
 import { ToBookView, TrackingView } from "./Tracking";
 import { TripsView } from "./Trips";
-import { UrgentCallout } from "./Urgent";
+import { COLS, ROWS, mergeOldBoxes, type Box, type BoxView } from "./grid-layout";
 
 // The desktop workspace: a grid that always fills the window (COLS × ROWS cells,
 // so a smaller window means smaller cells). Boxes snap to cells; drag one by its
@@ -28,34 +28,25 @@ import { UrgentCallout } from "./Urgent";
 // the minimum size are removed (with Undo). The layout is saved to the account
 // (and to localStorage as a fallback), so signing in again keeps it.
 
-export const COLS = 24;
-export const ROWS = 16;
 const MIN_W = 3;
 const MIN_H = 2;
 const STORE_KEY = "tasks.grid.v3";
 
-export type BoxView = "today" | "tasks" | "done" | "summary" | "urgent" | "calendar" | "day" | "events" | "trips" | "tracking" | "tobook" | "people" | "cards" | "packing" | "brief" | `cat:${string}`;
-export type Box = { id: string; view: BoxView; x: number; y: number; w: number; h: number };
-
 const DEFAULT_LAYOUT: Box[] = [
-  { id: "b1", view: "urgent", x: 0, y: 0, w: 13, h: 4 },
-  { id: "b2", view: "summary", x: 13, y: 0, w: 11, h: 4 },
-  { id: "b3", view: "today", x: 0, y: 4, w: 6, h: 12 },
-  { id: "b4", view: "calendar", x: 6, y: 4, w: 8, h: 7 },
-  { id: "b9", view: "day", x: 14, y: 4, w: 5, h: 12 },
-  { id: "b5", view: "trips", x: 19, y: 4, w: 5, h: 6 },
+  { id: "b3", view: "today", x: 0, y: 0, w: 7, h: 16 },
+  { id: "b4", view: "calendar", x: 7, y: 0, w: 7, h: 8 },
+  { id: "b9", view: "day", x: 14, y: 0, w: 5, h: 16 },
+  { id: "b5", view: "trips", x: 19, y: 0, w: 5, h: 10 },
   { id: "b6", view: "cat:work", x: 19, y: 10, w: 5, h: 6 },
-  { id: "b7", view: "cards", x: 6, y: 11, w: 4, h: 5 },
-  { id: "b8", view: "people", x: 10, y: 11, w: 4, h: 5 },
+  { id: "b7", view: "cards", x: 7, y: 8, w: 3, h: 8 },
+  { id: "b8", view: "people", x: 10, y: 8, w: 4, h: 8 },
 ];
 
 const BASE_VIEWS: { view: BoxView; label: string }[] = [
-  { view: "today", label: "Today's to-do" },
+  { view: "today", label: "Today" },
   { view: "brief", label: "Daily summary" },
   { view: "tasks", label: "All tasks" },
   { view: "done", label: "Completed tasks" },
-  { view: "urgent", label: "Urgent" },
-  { view: "summary", label: "Summary numbers" },
   { view: "calendar", label: "Calendar" },
   { view: "day", label: "Day view" },
   { view: "events", label: "Events" },
@@ -161,7 +152,7 @@ type Props = {
 
 export function GridWorkspace({ initialLayout, data, actions, onToast, topActions }: Props) {
   const fromAccount = valid(initialLayout) ? initialLayout : null;
-  const [layout, setLayout] = useState<Box[]>(fromAccount ?? DEFAULT_LAYOUT);
+  const [layout, setLayout] = useState<Box[]>(() => (fromAccount ? mergeOldBoxes(fromAccount) : DEFAULT_LAYOUT));
   const [drag, setDrag] = useState<Drag | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const areaRef = useRef<HTMLDivElement>(null);
@@ -173,9 +164,10 @@ export function GridWorkspace({ initialLayout, data, actions, onToast, topAction
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null");
       if (valid(saved)) {
+        const layout = mergeOldBoxes(saved);
         // eslint-disable-next-line react-hooks/set-state-in-effect -- the saved layout is only readable after mount
-        setLayout(saved);
-        api("/api/layout", "PUT", { layout: saved }).catch(() => {});
+        setLayout(layout);
+        api("/api/layout", "PUT", { layout }).catch(() => {});
       }
     } catch {}
   }, [hadAccountLayout]);
@@ -270,7 +262,7 @@ export function GridWorkspace({ initialLayout, data, actions, onToast, topAction
     const cats = data.categories.filter((c) => c !== "trip").map((c) => ({ view: `cat:${c}` as BoxView, label: categoryInfo(c).label }));
     const tripPrep = data.categories.includes("trip") ? [{ view: "cat:trip" as BoxView, label: "Trip prep tasks" }] : [];
     return [
-      { label: "Tasks", options: base(["today", "brief", "tasks", "done", "urgent", "summary"]) },
+      { label: "Tasks", options: base(["today", "brief", "tasks", "done"]) },
       { label: "Task categories", options: cats },
       { label: "Calendar", options: base(["calendar", "day", "events"]) },
       { label: "Travel", options: [...base(["trips", "tracking", "tobook", "packing"]), ...tripPrep] },
@@ -400,13 +392,9 @@ function BoxContent({ view, data, actions, px, hasDayView }: { view: BoxView; da
     case "today":
       return <TodayList data={data} actions={actions} compact={!roomy} />;
     case "tasks":
-      return <TasksTab data={data} actions={actions} noStats />;
+      return <TasksTab data={data} actions={actions} />;
     case "done":
       return <CompletedView data={data} actions={actions} compact={!roomy} />;
-    case "urgent":
-      return <UrgentCallout data={data} actions={actions} bare />;
-    case "summary":
-      return <SummaryStats data={data} actions={actions} />;
     case "calendar":
       // With a Day view box on the grid, a picked day shows there instead of in a list under the month.
       return <CalendarView data={data} actions={actions} mini={px.w < 560 || px.h < 420} noAgenda={hasDayView} />;
