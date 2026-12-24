@@ -4,7 +4,7 @@ import { formatDateKey, localDateKey, zonedToUtc } from "./time";
 import type { Booking, Task, TripItinerary } from "./types";
 
 // Free-cancellation deadlines become real tasks in Trips, marked Critical (so they
-// reach the Urgent callout), reminding a day before. They come from bookings
+// always show in the Today list the week before), reminding a day before. They come from bookings
 // entered here (cancel_by) and from "Last day to cancel free" items on the
 // travel.jascui.com itineraries. task_sources remembers which task each deadline
 // made, so a moved deadline moves its task, and a task you delete or tick off

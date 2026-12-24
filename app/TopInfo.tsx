@@ -167,6 +167,20 @@ function CityTile({ place, clock }: { place: Place; clock: Date | null }) {
   );
 }
 
+/** One place on the phone's single line: name, time and the weather now. */
+function CityLine({ place, clock }: { place: Place; clock: Date | null }) {
+  const weather = useWeather(place);
+  // "auto" is where you are, and the phone already shows that time.
+  const time = clock && place.tz !== "auto" ? timeIn(clock, place.tz) : "";
+  return (
+    <span className="city-line">
+      {place.name}
+      {time && <span className="mono"> {time}</span>}
+      {weather?.now && ` ${sky(weather.now.code).icon} ${weather.now.temp}°`}
+    </span>
+  );
+}
+
 export function TopInfo({ data, compact }: { data: Data; compact?: boolean }) {
   // The clock ticks every second; it starts empty so the server render and the first client render agree.
   const [clock, setClock] = useState<Date | null>(null);
@@ -214,7 +228,11 @@ export function TopInfo({ data, compact }: { data: Data; compact?: boolean }) {
     return (
       <div className="top-info compact">
         <p className="greeting">{message}</p>
-        <div className="info-strip">{tiles}</div>
+        <div className="city-lines">
+          {places.map((p) => (
+            <CityLine key={p.id} place={p} clock={clock} />
+          ))}
+        </div>
       </div>
     );
   }

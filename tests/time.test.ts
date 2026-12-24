@@ -21,7 +21,8 @@ test("relative due dates", () => {
   assert.equal(relativeDue(new Date(now.getTime() + 100 * 60_000), now, tz, false), "in 1 hour 40 min");
 });
 
-test("an acknowledged monthly payment comes back on the 1st of its month", async () => {
+test("an acknowledged monthly payment comes back on the 1st of its month", async (ctx) => {
+  ctx.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-14T18:00:00Z") });
   const owner = `ack-test-${Date.now()}`;
   const t = await createTask(owner, { title: "Rent", category: "payment", dueAt: "2026-11-15T14:00:00Z", allDay: true, repeat: "month", repeatEvery: 1, reminders: [4320, 1440, 0] });
   const a = await acknowledgeTask(owner, t.id, "America/New_York");

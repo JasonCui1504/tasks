@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatDateKey } from "@/lib/time";
+import { formatDateKey, money as dollars } from "@/lib/time";
 import { DateChips, Field, splitLocal } from "./form";
 import {
   REMINDER_PRESETS,
@@ -43,6 +43,21 @@ function localInput(iso: string | null): string {
   return `${date}T${time}`;
 }
 
+/** Whether a saved task has anything set beyond its title, date, category and usual reminders. */
+function usesMore(t: Task): boolean {
+  const bill = isReminderTask(t);
+  const usual = defaultReminders(t.category);
+  return (
+    t.notes.trim() !== "" ||
+    t.remindAt != null ||
+    (t.urgency !== 1 && !isSubscription(t)) ||
+    (!bill && (t.repeat !== "none" || t.amount != null)) ||
+    (t.tripId != null && t.category !== "trip") ||
+    t.reminders.length !== usual.length ||
+    t.reminders.some((m) => !usual.includes(m))
+  );
+}
+
 export default function TaskSheet({ task, draft, trips, categories, onClose, onSave, onDelete, onSnooze, onComplete, onAcknowledge, onDefer }: Props) {
   const init = task ?? null;
   const initialCategory = init?.category ?? draft?.category ?? "personal";
@@ -55,6 +70,8 @@ export default function TaskSheet({ task, draft, trips, categories, onClose, onS
   const [urgency, setUrgency] = useState<Urgency>(init?.urgency ?? draft?.urgency ?? 1);
   const [date, setDate] = useState(due.date);
   const [time, setTime] = useState(due.time);
+  // Stays put while a half-typed date reads as empty; only "Clear date" hides the fields again.
+  const [dated, setDated] = useState(Boolean(due.date));
   const [repeat, setRepeat] = useState<RepeatUnit>(init?.repeat ?? draft?.repeat ?? "none");
   const [repeatEvery, setRepeatEvery] = useState(init?.repeatEvery ?? 1);
   const [autoRenew, setAutoRenew] = useState(init?.autoRenew ?? false);
@@ -67,6 +84,8 @@ export default function TaskSheet({ task, draft, trips, categories, onClose, onS
   const [notes, setNotes] = useState(init?.notes ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // The rarely-changed fields start folded away, unless this task already uses one of them.
+  const [more, setMore] = useState(() => Boolean(init && usesMore(init)));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -128,7 +147,81 @@ export default function TaskSheet({ task, draft, trips, categories, onClose, onS
   }
 
   const reminder = isSubscription({ category });
-  const money = showAmount || category === "payment" || category === "subscription" || amount !== "";
+  // Bills are about how much and how often, so those two sit up front for them.
+  const bill = category === "payment" || category === "subscription";
+  const trip = trips.find((t) => t.id === tripId);
+  // What's set inside "More options", so nothing folded away is a surprise.
+  const summary = [
+    !reminder && urgency !== 1 && URGENCIES[urgency].label,
+    !bill && repeat !== "none" && (repeatEvery > 1 ? `every ${repeatEvery} ${REPEATS.find((r) => r.value === repeat)?.noun}s` : REPEATS.find((r) => r.value === repeat)?.label.toLowerCase()),
+    !bill && amount !== "" && dollars(Number(amount)),
+    date && (reminders.length ? `${reminders.length} reminder${reminders.length === 1 ? "" : "s"}` : "no reminders"),
+    remindAt && "reminder at a set time",
+    category !== "trip" && tripId != null && (trip?.name ?? "past trip"),
+    notes.trim() && "notes",
+  ].filter(Boolean);
+
+  const repeatFields = (
+    <>
+      <div className="row2">
+        <Field label="Repeat">
+          <select value={repeat} onChange={(e) => setRepeat(e.target.value as RepeatUnit)}>
+            {REPEATS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+          </select>
+        </Field>
+        {repeat !== "none" && (
+          <Field label="Every">
+            <div className="inline">
+              <input type="number" min={1} max={365} value={repeatEvery} onChange={(e) => setRepeatEvery(Math.max(1, Number(e.target.value) || 1))} />
+              <span className="muted">{REPEATS.find((r) => r.value === repeat)?.noun}{repeatEvery > 1 ? "s" : ""}</span>
+            </div>
+          </Field>
+        )}
+      </div>
+      {reminder ? (
+        <p className="muted small">
+          {repeat !== "none" ? "Rolls to the next renewal on its own if you don't acknowledge it" : "Clears itself once the date passes"}; you get its reminders (under More options) before {repeat !== "none" ? "each renewal" : "it"}.
+        </p>
+      ) : repeat !== "none" && (
+        <label className="toggle wide">
+          <input type="checkbox" checked={autoRenew} onChange={(e) => setAutoRenew(e.target.checked)} />
+          <span>
+            Renews on its own
+            <span className="muted small"> — rolls to the next date automatically (subscriptions, autopay). Otherwise it waits for you to tick it off.</span>
+          </span>
+        </label>
+      )}
+    </>
+  );
+  const amountField = (
+    <>
+      {bill || showAmount || amount !== "" ? (
+        <Field label={category === "subscription" ? "Price" : "Amount"}>
+          <div className="inline">
+            <span className="muted">$</span>
+            <input type="number" inputMode="decimal" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
+          </div>
+        </Field>
+      ) : (
+        <button type="button" className="link" onClick={() => setShowAmount(true)}>+ Add an amount</button>
+      )}
+    </>
+  );
+  const tripField = (
+    <>
+      {trips.length > 0 && (
+        <Field label="Trip" hint="Links it to a trip on travel.jascui.com">
+          <select value={tripId ?? ""} onChange={(e) => setTripId(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">None</option>
+            {trips.map((t) => (
+              <option key={t.id} value={t.id}>{t.name} · {formatDateKey(t.startDate)}</option>
+            ))}
+            {tripId != null && !trips.some((t) => t.id === tripId) && <option value={tripId}>Past trip</option>}
+          </select>
+        </Field>
+      )}
+    </>
+  );
 
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -149,6 +242,19 @@ export default function TaskSheet({ task, draft, trips, categories, onClose, onS
             aria-label="Title"
           />
 
+          <Field label={reminder ? "Next renewal" : "When"}>
+            {dated && (
+              <div className="row2 when">
+                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" />
+                <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time (empty means all day)" />
+              </div>
+            )}
+            <DateChips value={date} onChange={(d) => { setDate(d); setDated(true); }} quick>
+              {dated && <button type="button" className="link" onClick={() => { setDate(""); setTime(""); setDated(false); }}>Clear date</button>}
+              {date && time && <button type="button" className="link" onClick={() => setTime("")}>Make all-day</button>}
+            </DateChips>
+          </Field>
+
           <Field label="Category">
             <div className="chips wrap">
               {categories.map((id) => {
@@ -168,98 +274,47 @@ export default function TaskSheet({ task, draft, trips, categories, onClose, onS
             </div>
           </Field>
 
-          {!reminder && <Field label="Urgency">
-            <div className="seg full" role="radiogroup">
-              {URGENCIES.map((u) => (
-                <button type="button" key={u.value} role="radio" aria-checked={urgency === u.value} className={`${urgency === u.value ? "on" : ""} u${u.value}`} onClick={() => setUrgency(u.value)}>
-                  <span className={`udot u${u.value}`} />
-                  {u.label}
-                </button>
-              ))}
-            </div>
-          </Field>}
+          {bill && amountField}
+          {bill && repeatFields}
+          {category === "trip" && tripField}
 
-          <div className="row2">
-            <Field label={reminder ? "Next renewal" : "Due date"}>
-              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            </Field>
-            <Field label="Time" hint={date && !time ? "All day" : undefined}>
-              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} disabled={!date} />
-            </Field>
-          </div>
-          <DateChips value={date} onChange={setDate} quick>
-            {date && <button type="button" className="link" onClick={() => { setDate(""); setTime(""); }}>Clear date</button>}
-            {date && time && <button type="button" className="link" onClick={() => setTime("")}>Make all-day</button>}
-          </DateChips>
+          <button type="button" className="more-toggle" onClick={() => setMore(!more)} aria-expanded={more}>
+            <span>{more ? "Fewer options" : "More options"}</span>
+            {!more && summary.length > 0 && <span className="muted small">{summary.join(" · ")}</span>}
+          </button>
 
-          <div className="row2">
-            <Field label="Repeat">
-              <select value={repeat} onChange={(e) => setRepeat(e.target.value as RepeatUnit)}>
-                {REPEATS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-              </select>
-            </Field>
-            {repeat !== "none" && (
-              <Field label="Every">
-                <div className="inline">
-                  <input type="number" min={1} max={365} value={repeatEvery} onChange={(e) => setRepeatEvery(Math.max(1, Number(e.target.value) || 1))} />
-                  <span className="muted">{REPEATS.find((r) => r.value === repeat)?.noun}{repeatEvery > 1 ? "s" : ""}</span>
+          {more && (
+            <>
+              {!reminder && <Field label="Urgency">
+                <div className="seg full" role="radiogroup">
+                  {URGENCIES.map((u) => (
+                    <button type="button" key={u.value} role="radio" aria-checked={urgency === u.value} className={`${urgency === u.value ? "on" : ""} u${u.value}`} onClick={() => setUrgency(u.value)}>
+                      <span className={`udot u${u.value}`} />
+                      {u.label}
+                    </button>
+                  ))}
+                </div>
+              </Field>}
+              {!bill && repeatFields}
+              {!bill && amountField}
+              <Field label="Remind me" hint={!date ? "Reminders count back from the due date" : undefined}>
+                <div className="chips wrap">
+                  {REMINDER_PRESETS.map((p) => (
+                    <button type="button" key={p.minutes} className={`chip ${reminders.includes(p.minutes) ? "active" : ""}`} onClick={() => toggleReminder(p.minutes)} disabled={!date}>
+                      {p.label}
+                    </button>
+                  ))}
                 </div>
               </Field>
-            )}
-          </div>
-          {reminder ? (
-            <p className="muted small">
-              {repeat !== "none" ? "Rolls to the next renewal on its own if you don't acknowledge it" : "Clears itself once the date passes"}; you get the alerts below before {repeat !== "none" ? "each renewal" : "it"}.
-            </p>
-          ) : repeat !== "none" && (
-            <label className="toggle wide">
-              <input type="checkbox" checked={autoRenew} onChange={(e) => setAutoRenew(e.target.checked)} />
-              <span>
-                Renews on its own
-                <span className="muted small"> — rolls to the next date automatically (subscriptions, autopay). Otherwise it waits for you to tick it off.</span>
-              </span>
-            </label>
+              <Field label="Also remind me at" hint="A one-off reminder at a set moment">
+                <input type="datetime-local" value={remindAt} onChange={(e) => setRemindAt(e.target.value)} />
+              </Field>
+              {category !== "trip" && tripField}
+              <Field label="Notes">
+                <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Links, account numbers, details…" />
+              </Field>
+            </>
           )}
-
-          {money ? (
-            <Field label={category === "subscription" ? "Price" : "Amount"}>
-              <div className="inline">
-                <span className="muted">$</span>
-                <input type="number" inputMode="decimal" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
-              </div>
-            </Field>
-          ) : (
-            <button type="button" className="link" onClick={() => setShowAmount(true)}>+ Add an amount</button>
-          )}
-
-          <Field label="Remind me" hint={!date ? "Reminders count back from the due date" : undefined}>
-            <div className="chips wrap">
-              {REMINDER_PRESETS.map((p) => (
-                <button type="button" key={p.minutes} className={`chip ${reminders.includes(p.minutes) ? "active" : ""}`} onClick={() => toggleReminder(p.minutes)} disabled={!date}>
-                  {p.label}
-                </button>
-              ))}
-            </div>
-          </Field>
-          <Field label="Also remind me at" hint="A one-off reminder at a set moment">
-            <input type="datetime-local" value={remindAt} onChange={(e) => setRemindAt(e.target.value)} />
-          </Field>
-
-          {trips.length > 0 && (
-            <Field label="Trip" hint="Links it to a trip on travel.jascui.com">
-              <select value={tripId ?? ""} onChange={(e) => setTripId(e.target.value ? Number(e.target.value) : null)}>
-                <option value="">None</option>
-                {trips.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name} · {formatDateKey(t.startDate)}</option>
-                ))}
-                {tripId != null && !trips.some((t) => t.id === tripId) && <option value={tripId}>Past trip</option>}
-              </select>
-            </Field>
-          )}
-
-          <Field label="Notes">
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Links, account numbers, details…" />
-          </Field>
 
           {error && <p className="error">{error}</p>}
 

@@ -23,7 +23,7 @@ import {
   type TripItinerary,
 } from "@/lib/types";
 
-export type Tab = "today" | "tasks" | "calendar" | "events" | "trips" | "tracking" | "packing" | "people" | "cards";
+export type Tab = "today" | "tasks" | "calendar" | "events" | "trips" | "tracking" | "packing" | "people" | "cards" | "more";
 
 export type Bucket = "overdue" | "today" | "tomorrow" | "week" | "later" | "none";
 
@@ -75,7 +75,7 @@ export type Data = {
   travelConfigured: boolean;
   /** Task categories in display order (built-in, then custom ones in use). */
   categories: string[];
-  /** A trip to highlight (from a notification or the urgent box). */
+  /** A trip to highlight (from a notification or the Today list). */
   focusTrip: number | null;
   /** Trip itineraries read from travel.jascui.com through the owner's sign-in there (empty until loaded / connected). */
   itineraries: TripItinerary[];
@@ -116,22 +116,6 @@ export type Actions = {
   connectTravel: (username: string, password: string) => Promise<void>;
   disconnectTravel: () => void;
 };
-
-export function Stat({ label, value, tone, active, onClick }: { label: string; value: number | string; tone?: string; active?: boolean; onClick?: () => void }) {
-  const inner = (
-    <>
-      <span className="stat-label">{label}</span>
-      <span className="stat-value">{value}</span>
-    </>
-  );
-  return onClick ? (
-    <button className={`stat ${active ? "active" : ""} ${tone ?? ""}`} onClick={onClick} aria-pressed={active}>
-      {inner}
-    </button>
-  ) : (
-    <div className={`stat static ${tone ?? ""}`}>{inner}</div>
-  );
-}
 
 export function Chip({ label, count, color, active, onClick }: { label: string; count: number; color?: string; active: boolean; onClick: () => void }) {
   return (

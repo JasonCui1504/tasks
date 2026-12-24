@@ -1,55 +1,15 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { daysBetween, localDateKey, money, monthlyCost } from "@/lib/time";
+import { money, monthlyCost } from "@/lib/time";
 import { URGENCIES, categoryInfo, isSubscription, isTodo, type Task } from "@/lib/types";
 import { CompletedView } from "./Completed";
-import { BUCKET_LABELS, BUCKET_ORDER, Chip, Stat, TaskRow, bucketOf, byDue, type Actions, type Data } from "./shared";
+import { BUCKET_LABELS, BUCKET_ORDER, Chip, TaskRow, bucketOf, byDue, type Actions, type Data } from "./shared";
 
-export type When = "all" | "overdue" | "today" | "week";
-
-
-export type Counts = { overdue: number; today: number; week: number };
-
-export function taskCounts(data: Data): Counts {
-  const c = { overdue: 0, today: 0, week: 0 };
-  for (const t of data.tasks) {
-    if (!isTodo(t)) continue;
-    const b = bucketOf(t, data.now, data.tz);
-    if (b === "overdue") c.overdue++;
-    else if (b === "today") c.today++;
-    else if (b === "tomorrow" || b === "week") c.week++;
-  }
-  return c;
-}
-
-/** The four numbers: overdue, today, next 7 days, and the countdown to the next event. Tapping one filters (or opens Events). */
-export function SummaryStats({ data, actions, when, onWhen }: { data: Data; actions: Actions; when?: When; onWhen?: (w: When) => void }) {
-  const { now, tz, events } = data;
-  const counts = taskCounts(data);
-  const today = localDateKey(now, tz);
-  const nextEvent = events.find((e) => (e.allDay ? localDateKey(new Date(e.startsAt), tz) >= today : Date.parse(e.startsAt) > now.getTime()));
-  const nextEventDays = nextEvent ? daysBetween(today, localDateKey(new Date(nextEvent.startsAt), tz)) : null;
-  const pick = (w: When) => onWhen?.(when === w ? "all" : w);
-  return (
-    <section className="stats" aria-label="Summary">
-      <Stat label="Overdue" value={counts.overdue} tone={counts.overdue ? "critical" : undefined} active={when === "overdue"} onClick={onWhen ? () => pick("overdue") : undefined} />
-      <Stat label="Today" value={counts.today} active={when === "today"} onClick={onWhen ? () => pick("today") : undefined} />
-      <Stat label="Next 7 days" value={counts.week} active={when === "week"} onClick={onWhen ? () => pick("week") : undefined} />
-      <Stat
-        label={nextEvent ? `Until ${nextEvent.title}` : "Next event"}
-        value={nextEventDays == null ? "—" : nextEventDays === 0 ? "Today" : `${nextEventDays}d`}
-        onClick={() => actions.goTab("events")}
-      />
-    </section>
-  );
-}
-
-/** The full task list with filters. `noStats` drops the numbers (a workspace box can show them separately). */
-export function TasksTab({ data, actions, noStats }: { data: Data; actions: Actions; noStats?: boolean }) {
+/** The full task list with filters. */
+export function TasksTab({ data, actions }: { data: Data; actions: Actions }) {
   const { tasks, now, tz, trips, categories } = data;
   const [category, setCategory] = useState<string>("all");
-  const [when, setWhen] = useState<When>("all");
   const [minUrgency, setMinUrgency] = useState(0);
   const [sort, setSort] = useState<"due" | "urgency">("due");
   const [showDone, setShowDone] = useState(false);
@@ -74,18 +34,7 @@ export function TasksTab({ data, actions, noStats }: { data: Data; actions: Acti
     [category, minUrgency],
   );
 
-  const visible = useMemo(() => {
-    return open.filter((t) => {
-      if (!matches(t)) return false;
-      if (when !== "all") {
-        const b = bucketOf(t, now, tz);
-        if (when === "overdue" && b !== "overdue") return false;
-        if (when === "today" && b !== "today" && b !== "overdue") return false;
-        if (when === "week" && !["overdue", "today", "tomorrow", "week"].includes(b)) return false;
-      }
-      return true;
-    });
-  }, [open, matches, when, now, tz]);
+  const visible = useMemo(() => open.filter(matches), [open, matches]);
 
   const groups = useMemo(() => {
     if (sort === "urgency") {
@@ -117,12 +66,10 @@ export function TasksTab({ data, actions, noStats }: { data: Data; actions: Acti
     await actions.addTask({ title, category: category === "all" ? "personal" : category });
   }
 
-  const filtering = category !== "all" || when !== "all" || minUrgency > 0;
+  const filtering = category !== "all" || minUrgency > 0;
 
   return (
     <>
-      {!noStats && <SummaryStats data={data} actions={actions} when={when} onWhen={setWhen} />}
-
       <form className="quick" onSubmit={quickAdd}>
         <input
           value={quick}
@@ -165,7 +112,7 @@ export function TasksTab({ data, actions, noStats }: { data: Data; actions: Acti
           <option value={3}>Critical only</option>
         </select>
         {filtering && (
-          <button className="link" onClick={() => { setCategory("all"); setWhen("all"); setMinUrgency(0); }}>
+          <button className="link" onClick={() => { setCategory("all"); setMinUrgency(0); }}>
             Clear filters
           </button>
         )}

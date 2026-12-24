@@ -1,21 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { localDateKey } from "@/lib/time";
-import { isSubscription, isTodo } from "@/lib/types";
-import { bucketOf, byDue, TaskRow, type Actions, type Data } from "./shared";
+import { formatDateKey, localDateKey } from "@/lib/time";
+import type { CalendarEvent, Task } from "@/lib/types";
+import { TaskRow, type Actions, type Data } from "./shared";
+import { soonPreview, todaySections, type Nudge } from "./today-sections";
 
-/** The day's to-do list: overdue + due today, today's events, and a box to add to today. */
+/** The one list to work from: overdue, today, things not to let slip, and the week ahead. */
 export function TodayList({ data, actions, compact }: { data: Data; actions: Actions; compact?: boolean }) {
   const [quick, setQuick] = useState("");
-  const today = localDateKey(data.now, data.tz);
-  const open = data.tasks.filter(isTodo);
-  // Subscriptions renewing today: shown as a heads-up, not a to-do.
-  const renewing = data.tasks.filter((t) => t.status === "open" && isSubscription(t) && t.dueAt && bucketOf(t, data.now, data.tz) === "today").sort(byDue);
-  const overdue = open.filter((t) => bucketOf(t, data.now, data.tz) === "overdue").sort(byDue);
-  const due = open.filter((t) => bucketOf(t, data.now, data.tz) === "today").sort(byDue);
-  const doneToday = data.tasks.filter((t) => (t.status === "done" && t.completedAt && localDateKey(new Date(t.completedAt), data.tz) === today) || (t.lastDoneAt && localDateKey(new Date(t.lastDoneAt), data.tz) === today && isTodo(t)));
-  const events = data.events.filter((e) => localDateKey(new Date(e.startsAt), data.tz) === today);
+  const [allSoon, setAllSoon] = useState(false);
+  const { now, tz } = data;
+  const today = localDateKey(now, tz);
+  const s = todaySections(data);
+  const preview = soonPreview(s.soon);
+  const soon = allSoon ? s.soon : preview;
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -26,19 +25,42 @@ export function TodayList({ data, actions, compact }: { data: Data; actions: Act
     await actions.addTask({ title, dueAt: new Date(`${today}T09:00`).toISOString(), allDay: true });
   }
 
-  const section = (label: string, list: typeof open, danger?: boolean) =>
-    list.length > 0 && (
-      <div className="today-section">
-        <h4 className={danger ? "danger" : ""}>
-          {label} <span className="muted">{list.length}</span>
-        </h4>
-        <ul className="plain-list">
-          {list.map((t) => (
-            <TaskRow key={t.id} task={t} now={data.now} tz={data.tz} compact={compact} onToggle={() => actions.toggleTask(t)} onOpen={() => actions.openTask(t)} onDefer={() => actions.deferTask(t, 24 * 60)} />
-          ))}
-        </ul>
-      </div>
+  const taskRow = (t: Task) => (
+    <TaskRow key={`t${t.id}`} task={t} now={now} tz={tz} compact={compact} onToggle={() => actions.toggleTask(t)} onOpen={() => actions.openTask(t)} onDefer={() => actions.deferTask(t, 24 * 60)} />
+  );
+
+  const eventRow = (e: CalendarEvent) => {
+    const start = new Date(e.startsAt);
+    const day = localDateKey(start, tz);
+    const time = e.allDay ? "All day" : start.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" });
+    return (
+      <li key={`e${e.id}`} className="mini-row today-event">
+        <button onClick={() => actions.openEvent(e)}>
+          <span className="mini-title">{e.title}</span>
+          <span className="mini-meta">
+            Event · {day !== today && `${formatDateKey(day)} · `}
+            {time}
+            {e.location && ` · ${e.location}`}
+          </span>
+        </button>
+      </li>
     );
+  };
+
+  const openNudge = (n: Nudge) =>
+    n.kind === "trip" ? actions.goTab("trips", { trip: n.trip.id }) : n.kind === "card" ? actions.openCard(n.card) : actions.openContact(n.contact);
+
+  const section = (label: string, count: number, rows: React.ReactNode, danger?: boolean) =>
+    count > 0 && (
+      <section className="today-section">
+        <h4 className={danger ? "danger" : ""}>
+          {label} <span className="muted">{count}</span>
+        </h4>
+        <ul className="plain-list">{rows}</ul>
+      </section>
+    );
+
+  const clear = !s.overdue.length && !s.today.length;
 
   return (
     <div className="today-list">
@@ -46,33 +68,34 @@ export function TodayList({ data, actions, compact }: { data: Data; actions: Act
         <input value={quick} onChange={(e) => setQuick(e.target.value)} placeholder="Add something for today…" aria-label="Add a task for today" enterKeyHint="done" />
       </form>
 
-      {events.length > 0 && (
-        <div className="today-section">
-          <h4>
-            Events <span className="muted">{events.length}</span>
-          </h4>
-          <ul className="plain-list">
-            {events.map((e) => (
-              <li key={e.id} className="mini-row">
-                <button onClick={() => actions.openEvent(e)}>
-                  <span className="mini-title">{e.title}</span>
-                  <span className="mini-meta">
-                    {e.allDay ? "All day" : new Date(e.startsAt).toLocaleTimeString("en-US", { timeZone: data.tz, hour: "numeric", minute: "2-digit" })}
-                    {e.location && ` · ${e.location}`}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {section("Overdue", s.overdue.length, s.overdue.map(taskRow), true)}
+      {section("Today", s.events.length + s.today.length, [...s.events.map(eventRow), ...s.today.map(taskRow)])}
+      {clear && <p className="muted small panel-empty">Nothing due today.{s.doneToday ? ` ${s.doneToday} done so far.` : ""}</p>}
+      {!clear && s.doneToday > 0 && <p className="muted small">✓ {s.doneToday} done today</p>}
+      {section("Renewing today", s.renewing.length, s.renewing.map(taskRow))}
+      {section(
+        "Don’t forget",
+        s.nudges.length,
+        s.nudges.map((n) => (
+          <li key={n.key} className="mini-row with-action">
+            <button onClick={() => openNudge(n)}>
+              <span className="mini-title">{n.text}</span>
+              <span className="mini-meta">{n.sub}</span>
+            </button>
+            {n.kind === "person" && (
+              <button className="panel-btn text" onClick={() => actions.logContact(n.contact)} title="Log that you reached out today">
+                ✓ Done
+              </button>
+            )}
+          </li>
+        )),
       )}
-
-      {section("Overdue", overdue, true)}
-      {section("Today", due)}
-      {section("Renewing today", renewing)}
-
-      {!overdue.length && !due.length && <p className="muted small panel-empty">Nothing due today.{doneToday.length ? ` ${doneToday.length} done so far.` : ""}</p>}
-      {(overdue.length > 0 || due.length > 0) && doneToday.length > 0 && <p className="muted small">✓ {doneToday.length} done today</p>}
+      {section("Coming up", s.soon.length, soon.map((i) => (i.kind === "task" ? taskRow(i.task) : eventRow(i.event))))}
+      {s.soon.length > preview.length && (
+        <button className="link small" onClick={() => setAllSoon(!allSoon)}>
+          {allSoon ? "Show less" : `Show all ${s.soon.length} in the next 7 days`}
+        </button>
+      )}
     </div>
   );
 }
