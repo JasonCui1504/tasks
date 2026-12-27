@@ -179,6 +179,14 @@ const SCHEMA = [
     session TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL
   )`,
+  // The same for planning.jascui.com, for the Planner view (its owner signs in without a name).
+  `CREATE TABLE IF NOT EXISTS planner_link (
+    owner TEXT PRIMARY KEY,
+    name TEXT NOT NULL DEFAULT '',
+    secret TEXT NOT NULL,
+    session TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+  )`,
 ];
 
 // Columns added after a table first shipped. Each fails harmlessly once the column exists.

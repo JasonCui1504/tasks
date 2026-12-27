@@ -23,7 +23,7 @@ import {
   type TripItinerary,
 } from "@/lib/types";
 
-export type Tab = "today" | "tasks" | "calendar" | "events" | "trips" | "tracking" | "packing" | "people" | "cards" | "more";
+export type Tab = "today" | "tasks" | "calendar" | "events" | "trips" | "tracking" | "packing" | "planner" | "people" | "cards" | "more";
 
 export type Bucket = "overdue" | "today" | "tomorrow" | "week" | "later" | "none";
 

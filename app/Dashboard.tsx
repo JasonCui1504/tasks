@@ -28,6 +28,7 @@ import { ContactSheet, ContactsView } from "./Contacts";
 import { EventSheet, EventsView } from "./Events";
 import { GiftCardSheet, GiftCardsView } from "./GiftCards";
 import { PackingView } from "./Packing";
+import { PlannerView } from "./Planner";
 import TaskSheet from "./TaskSheet";
 import SettingsSheet from "./SettingsSheet";
 import { BookingSheet } from "./BookingSheet";
@@ -659,8 +660,8 @@ export default function Dashboard({ user, initialTasks, initialTrips, initialSet
           <TabHead tab={tab} dateLine={dateLine} onTab={setTab} />
           <div className="top-actions">
             {topActions}
-            {/* A packing list has its own add boxes. */}
-            {tab !== "packing" && (
+            {/* A packing list has its own add boxes; the planner is only read here. */}
+            {tab !== "packing" && tab !== "planner" && (
               <button className="btn primary" onClick={newForTab}>
                 <span aria-hidden>+</span> New
               </button>
@@ -705,6 +706,11 @@ export default function Dashboard({ user, initialTasks, initialTrips, initialSet
           {tab === "packing" && (
             <section className="card-surface">
               <PackingView />
+            </section>
+          )}
+          {tab === "planner" && (
+            <section className="card-surface">
+              <PlannerView data={data} actions={actions} />
             </section>
           )}
           {tab === "people" && (

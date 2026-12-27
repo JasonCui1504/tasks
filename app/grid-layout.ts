@@ -3,7 +3,7 @@
 export const COLS = 24;
 export const ROWS = 16;
 
-export type BoxView = "today" | "tasks" | "done" | "calendar" | "day" | "events" | "trips" | "tracking" | "tobook" | "people" | "cards" | "packing" | "brief" | `cat:${string}`;
+export type BoxView = "today" | "tasks" | "done" | "calendar" | "day" | "events" | "planner" | "trips" | "tracking" | "tobook" | "people" | "cards" | "packing" | "brief" | `cat:${string}`;
 export type Box = { id: string; view: BoxView; x: number; y: number; w: number; h: number };
 type SavedBox = Omit<Box, "view"> & { view: string };
 

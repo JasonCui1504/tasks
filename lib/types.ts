@@ -331,3 +331,42 @@ export type BookingInput = Partial<
   Pick<Booking, "kind" | "name" | "number" | "from" | "to" | "startDate" | "startTime" | "endDate" | "endTime" | "confirmation" | "cancelBy" | "status" | "tripId" | "cost" | "notes">
 >;
 
+
+// ---- planner: a year read from planning.jascui.com ----
+
+/** What a day is on the planner: on a trip, or PTO/sick marked outside one. */
+export type PlannerDayState = "off" | "pto" | "half" | "work" | "travel" | "sick" | "half-sick";
+
+export type PlannerDay = {
+  date: string;
+  state?: PlannerDayState;
+  holiday?: string;
+  wfh?: boolean;
+  /** Everything on the day in words. */
+  label: string;
+  /** Colors of the calendar categories on that day. */
+  bars: string[];
+};
+
+type PlannerBalance = { used: number; left?: number; shortOn?: string };
+
+/** The planner's /api/planner/year/<year> (shared/yearView.ts in trip_planning). Dates are "YYYY-MM-DD". */
+export type PlannerYear = {
+  year: number;
+  pto: PlannerBalance;
+  sick: PlannerBalance;
+  daysHome: number;
+  warnings: string[];
+  /** Only days with something on them. */
+  days: PlannerDay[];
+  holidays: { date: string; name: string }[];
+  categories: { name: string; color: string }[];
+  trips: { id: string; name: string; startDate: string; endDate: string; included: boolean; pto: number; left?: number; status: string }[];
+  entries: { id: string; name: string; category: string; color: string; start: string; end: string; uses: "none" | "off" | "sick" | "pto" }[];
+  breaks: { start: string; end: string; days: number; pto: number }[];
+  notes: { id: string; name: string; color: string; notes: { id: string; text: string; start?: string; end?: string }[] }[];
+  points: { id: string; name: string; balance: number; left: number }[];
+  credits: { id: string; name: string; amount: number; expires: string; trip?: string }[];
+};
+
+export type PlannerStatus = { connected: boolean; name: string; url: string; error?: string };

@@ -1,6 +1,6 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
 import { getDb } from "./db";
 import { parseIcs, type IcsEvent, type IcsTime } from "./ics";
+import { seal, unseal } from "./seal";
 import { getSettings } from "./tasks";
 import { localDateKey, zonedParts } from "./time";
 import { getTrips, TRAVEL_URL } from "./travel";
@@ -88,28 +88,6 @@ function toItems(events: IcsEvent[], tz: string, viewerTz: string): ItineraryIte
 
 // ---- the travel sign-in ----
 
-function key(): Buffer {
-  return createHash("sha256").update(`travel-link:${process.env.TASKS_SESSION_SECRET ?? ""}`).digest();
-}
-
-function seal(text: string): string {
-  const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", key(), iv);
-  const body = Buffer.concat([c.update(text, "utf8"), c.final()]);
-  return [iv, c.getAuthTag(), body].map((b) => b.toString("base64")).join(".");
-}
-
-function unseal(sealed: string): string | null {
-  try {
-    const [iv, tag, body] = sealed.split(".").map((p) => Buffer.from(p, "base64"));
-    const d = createDecipheriv("aes-256-gcm", key(), iv);
-    d.setAuthTag(tag);
-    return Buffer.concat([d.update(body), d.final()]).toString("utf8");
-  } catch {
-    return null;
-  }
-}
-
 /** Seconds left on a travel session token ("user:expires:sig"). */
 function secondsLeft(token: string): number {
   const exp = Number(token.split(":")[1]);
@@ -150,7 +128,7 @@ async function getLink(owner: string): Promise<Link | null> {
 /** A working session, renewed with the saved password when it's within a day of expiring (or `force`). */
 async function session(owner: string, link: Link, force = false): Promise<string> {
   if (!force && secondsLeft(link.session) > 86_400) return link.session;
-  const password = unseal(link.secret);
+  const password = unseal("travel-link", link.secret);
   if (!password) throw "Sign in to travel.jascui.com again.";
   const fresh = await travelLogin(link.username, password);
   const db = await getDb();
@@ -168,7 +146,7 @@ export async function connectTravel(owner: string, username: string, password: s
     sql: `INSERT INTO travel_link (owner, username, secret, session, updated_at) VALUES (?, ?, ?, ?, ?)
           ON CONFLICT(owner) DO UPDATE SET username = excluded.username, secret = excluded.secret,
             session = excluded.session, updated_at = excluded.updated_at`,
-    args: [owner, user, seal(password), token, new Date().toISOString()],
+    args: [owner, user, seal("travel-link", password), token, new Date().toISOString()],
   });
   for (const k of cache.keys()) if (k.startsWith(`${owner}|`)) cache.delete(k);
 }
