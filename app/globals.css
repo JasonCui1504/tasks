@@ -2651,3 +2651,173 @@ button.info-tile:hover {
 .row2.when + .quick-dates {
   margin-top: 2px;
 }
+
+/* ---------- planner (planning.jascui.com) ---------- */
+
+/* Day colors match the planner's own calendar. */
+.planner {
+  --pd-pto: #c98500;
+  --pd-work: #3987e5;
+  --pd-off: #199e70;
+  --pd-sick: #9085e9;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.planner-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.planner-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+}
+.planner-tiles > div {
+  display: grid;
+  align-content: start;
+}
+.planner-tiles strong {
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.planner-warning {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+.planner-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.planner-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.planner-legend i {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+}
+.planner-legend i.legend-bar {
+  height: 4px;
+}
+.planner-picked {
+  margin-top: 6px;
+}
+.planner-months {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr));
+  gap: 16px;
+}
+.planner-months h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.planner-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.planner-weekday,
+.planner-day {
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.planner-day {
+  position: relative;
+  height: 24px;
+  border-radius: 3px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.planner-day.weekend {
+  color: var(--muted);
+}
+.pd-pto { background: var(--pd-pto); }
+.pd-off { background: var(--pd-off); }
+.pd-work { background: var(--pd-work); }
+.pd-sick { background: var(--pd-sick); }
+.pd-half { background: linear-gradient(135deg, var(--pd-pto) 50%, var(--pd-work) 50%); }
+.pd-half-sick { background: linear-gradient(135deg, var(--pd-sick) 50%, var(--surface-2) 50%); }
+.pd-travel { box-shadow: inset 0 0 0 1px var(--pd-work); }
+.pd-wfh { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.pd-holiday { box-shadow: inset 0 0 0 1.5px var(--text); }
+.planner-day:is(.pd-pto, .pd-off, .pd-work, .pd-sick, .pd-half) {
+  color: #0d1110;
+  font-weight: 600;
+}
+.planner-day.today {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.planner-day.picked,
+.planner-day:hover {
+  outline: 2px solid var(--text);
+}
+.planner-bars {
+  position: absolute;
+  inset: auto 1px 1px;
+  display: flex;
+  gap: 1px;
+  height: 4px;
+  border-radius: 0 0 2px 2px;
+  overflow: hidden;
+}
+.planner-bars i {
+  flex: 1;
+}
+.planner-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 16px 24px;
+}
+.planner-lists h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.planner-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 14px;
+}
+.planner-row.past {
+  opacity: 0.55;
+}
+.planner-row > span {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+.planner-title {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.planner-side {
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 899px) {
+  /* Days big enough to tap. */
+  .planner-months {
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  }
+  .planner-day {
+    height: 34px;
+  }
+}

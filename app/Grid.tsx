@@ -10,6 +10,7 @@ import { EventsView } from "./Events";
 import { CompletedView } from "./Completed";
 import { GiftCardsView } from "./GiftCards";
 import { PackingView } from "./Packing";
+import { PlannerView } from "./Planner";
 import { BriefView } from "./Brief";
 import { CardsPanel, CategoryPanel, EventsPanel, PeoplePanel } from "./Panels";
 import type { Actions, Data } from "./shared";
@@ -50,6 +51,7 @@ const BASE_VIEWS: { view: BoxView; label: string }[] = [
   { view: "calendar", label: "Calendar" },
   { view: "day", label: "Day view" },
   { view: "events", label: "Events" },
+  { view: "planner", label: "Planner" },
   { view: "trips", label: "Trips" },
   { view: "tracking", label: "Upcoming" },
   { view: "tobook", label: "Still to book" },
@@ -264,7 +266,7 @@ export function GridWorkspace({ initialLayout, data, actions, onToast, topAction
     return [
       { label: "Tasks", options: base(["today", "brief", "tasks", "done"]) },
       { label: "Task categories", options: cats },
-      { label: "Calendar", options: base(["calendar", "day", "events"]) },
+      { label: "Calendar", options: base(["calendar", "day", "events", "planner"]) },
       { label: "Travel", options: [...base(["trips", "tracking", "tobook", "packing"]), ...tripPrep] },
       { label: "People & money", options: base(["people", "cards"]) },
     ].filter((g) => g.options.length > 0);
@@ -424,6 +426,8 @@ function BoxContent({ view, data, actions, px, hasDayView }: { view: BoxView; da
       ) : (
         <CardsPanel data={data} actions={actions} />
       );
+    case "planner":
+      return <PlannerView data={data} actions={actions} />;
     case "packing":
       return <PackingView />;
     case "brief":

@@ -6,8 +6,8 @@ import type { Data, Tab } from "./shared";
 import { trackingCount } from "./Tracking";
 
 // Getting around on the phone: four tabs along the bottom. Calendar holds
-// Events too; More holds Travel (Trips, Upcoming, Packing), Stay in touch and
-// Gift cards. Every page keeps its own Tab id, so links can still open it.
+// Events too; More holds Travel (Trips, Upcoming, Packing), Planner, Stay
+// in touch and Gift cards. Every page keeps its own Tab id, so links can still open it.
 
 type Root = "today" | "tasks" | "calendar" | "more";
 
@@ -20,6 +20,7 @@ export const TABS: Record<Tab, { title: string; label: string; root: Root; group
   trips: { title: "Travel", label: "Trips", root: "more", group: ["trips", "tracking", "packing"] },
   tracking: { title: "Travel", label: "Upcoming", root: "more", group: ["trips", "tracking", "packing"] },
   packing: { title: "Travel", label: "Packing", root: "more", group: ["trips", "tracking", "packing"] },
+  planner: { title: "Planner", label: "Planner", root: "more" },
   people: { title: "Stay in touch", label: "Stay in touch", root: "more" },
   cards: { title: "Gift cards", label: "Gift cards", root: "more" },
   more: { title: "More", label: "More", root: "more" },
@@ -93,6 +94,7 @@ export function MoreMenu({ data, onTab, onBrief }: { data: Data; onTab: (t: Tab)
         : bookings ? `${bookings} upcoming` : "Trips, bookings and packing lists",
       go: () => onTab("trips"),
     },
+    { title: "Planner", sub: "PTO, holidays, days off and trips", go: () => onTab("planner") },
     { title: "Stay in touch", sub: due ? `${due} to reach out to` : "No one due", go: () => onTab("people") },
     { title: "Gift cards", sub: cards.length ? `${money(cards.reduce((s, c) => s + c.balance, 0))} left to spend` : "None", go: () => onTab("cards") },
     { title: "Daily summary", sub: "Today, bills & renewals, the week ahead", go: onBrief },
