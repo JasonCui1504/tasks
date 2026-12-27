@@ -362,7 +362,7 @@ export type PlannerYear = {
   holidays: { date: string; name: string }[];
   categories: { name: string; color: string }[];
   trips: { id: string; name: string; startDate: string; endDate: string; included: boolean; pto: number; left?: number; status: string }[];
-  entries: { id: string; name: string; category: string; color: string; start: string; end: string; uses: "none" | "off" | "sick" | "pto" }[];
+  entries: { id: string; name: string; category: string; color: string; start: string; end: string; uses: "none" | "off" | "wfh" | "sick" | "pto" }[];
   breaks: { start: string; end: string; days: number; pto: number }[];
   notes: { id: string; name: string; color: string; notes: { id: string; text: string; start?: string; end?: string }[] }[];
   points: { id: string; name: string; balance: number; left: number }[];
