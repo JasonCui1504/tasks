@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatDateKey, localDateKey, money } from "@/lib/time";
-import type { PlannerDay, PlannerStatus, PlannerYear } from "@/lib/types";
+import type { PlannerDay, PlannerDayState, PlannerStatus, PlannerYear } from "@/lib/types";
 import { api } from "./api-client";
 import type { Actions, Data } from "./shared";
 
@@ -241,6 +241,19 @@ function List({ title, color, items, empty }: { title: string; color?: string; i
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
+/** What each kind of day is colored, to share a day with categories. Matches the .pd-* styles. */
+const STATE_COLORS: Record<PlannerDayState, string[]> = {
+  off: ["var(--pd-off)"],
+  pto: ["var(--pd-pto)"],
+  half: ["var(--pd-pto)", "var(--pd-work)"],
+  work: ["var(--pd-work)"],
+  travel: [],
+  sick: ["var(--pd-sick)"],
+  "half-sick": ["var(--surface-2)", "var(--pd-sick)"],
+};
+/** Equal diagonal stripes, one per color, as on the planner. */
+const split = (colors: string[]) => `linear-gradient(135deg, ${colors.map((c, i) => `${c} ${(i / colors.length) * 100}% ${((i + 1) / colors.length) * 100}%`).join(", ")})`;
+
 /** The year, month by month. Picking a day shows what it is, and opens it in the Day view. */
 function Months({ planner, today, selected, onPick }: { planner: PlannerYear; today: string; selected: string; onPick: (date: string) => void }) {
   const byDate = new Map<string, PlannerDay>(planner.days.map((d) => [d.date, d]));
@@ -254,8 +267,9 @@ function Months({ planner, today, selected, onPick }: { planner: PlannerYear; to
         <li><i className="pd-work" /> Trip, working</li>
         <li><i className="pd-holiday" /> Paid holiday</li>
         <li><i className="pd-wfh" /> Work from home</li>
+        <li><i className="pd-weekend" /> Weekend</li>
         {planner.categories.map((c) => (
-          <li key={c.name}><i className="legend-bar" style={{ background: c.color }} /> {c.name}</li>
+          <li key={c.name}><i style={{ background: c.color }} /> {c.name}</li>
         ))}
       </ul>
       <div className="planner-months">
@@ -277,19 +291,14 @@ function Months({ planner, today, selected, onPick }: { planner: PlannerYear; to
                   return (
                     <button
                       key={date}
-                      style={i === 0 ? { gridColumnStart: weekday + 1 } : undefined}
-                      className={["planner-day", day?.state && `pd-${day.state}`, day?.holiday && "pd-holiday", day?.wfh && "pd-wfh", (weekday === 0 || weekday === 6) && "weekend", date === today && "today", date === picked && "picked"].filter(Boolean).join(" ")}
+                      style={{ ...(i === 0 && { gridColumnStart: weekday + 1 }), ...(day?.bars.length && { background: split([...(day.state ? STATE_COLORS[day.state] : []), ...day.bars]) }) }}
+                      className={["planner-day", day?.state && `pd-${day.state}`, day?.holiday && "pd-holiday", day?.wfh && "pd-wfh", !day?.state && (weekday === 0 || weekday === 6) && "pd-weekend", day?.bars.length && "filled", date === today && "today", date === picked && "picked"].filter(Boolean).join(" ")}
                       title={label}
                       aria-label={label}
                       aria-pressed={date === picked}
                       onClick={() => onPick(date)}
                     >
                       {i + 1}
-                      {day && day.bars.length > 0 && (
-                        <span className="planner-bars" aria-hidden>
-                          {day.bars.map((c) => <i key={c} style={{ background: c }} />)}
-                        </span>
-                      )}
                     </button>
                   );
                 })}
