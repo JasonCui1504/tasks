@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { formatDateKey, localDateKey, money } from "@/lib/time";
 import type { PlannerDay, PlannerDayState, PlannerStatus, PlannerYear } from "@/lib/types";
 import { api } from "./api-client";
@@ -147,7 +148,7 @@ function Balance({ label, value }: { label: string; value: PlannerYear["pto"] })
   );
 }
 
-const USES = { none: "", off: "day off", sick: "sick", pto: "PTO" };
+const USES = { none: "", off: "day off", sick: "sick", pto: "PTO", wfh: "work from home" };
 
 function Year({ planner: p, today, data, actions }: { planner: PlannerYear; today: string; data: Data; actions: Actions }) {
   const longest = [...p.breaks].sort((a, b) => b.days - a.days)[0];
@@ -156,7 +157,7 @@ function Year({ planner: p, today, data, actions }: { planner: PlannerYear; toda
     <>
       <div className="planner-tiles">
         <Balance label="PTO left" value={p.pto} />
-        <Balance label="Sick days left" value={p.sick} />
+        <Balance label="Sick left" value={p.sick} />
         <div>
           <span className="muted small">Days home</span>
           <strong>{p.daysHome}</strong>
@@ -254,24 +255,50 @@ const STATE_COLORS: Record<PlannerDayState, string[]> = {
 /** Equal diagonal stripes, one per color, as on the planner. */
 const split = (colors: string[]) => `linear-gradient(135deg, ${colors.map((c, i) => `${c} ${(i / colors.length) * 100}% ${((i + 1) / colors.length) * 100}%`).join(", ")})`;
 
+type Tip = { day: PlannerDay; x: number; y: number; bottom: number };
+
+/** Only what's on this year's calendar; hovering a day says the rest. */
+function legend(p: PlannerYear): { name: string; className?: string; color?: string }[] {
+  const has = (...states: PlannerDayState[]) => p.days.some((d) => d.state && states.includes(d.state));
+  const colors = new Set(p.days.flatMap((d) => d.bars));
+  return [
+    ...(has("pto", "half") ? [{ name: "PTO", className: "pd-pto" }] : []),
+    ...(has("sick", "half-sick") ? [{ name: "Sick", className: "pd-sick" }] : []),
+    ...(has("off") ? [{ name: "Trip, day off", className: "pd-off" }] : []),
+    ...(has("work") ? [{ name: "Trip, working", className: "pd-work" }] : []),
+    // Holidays entered under a category already show in its color.
+    ...(p.days.some((d) => d.holiday && !d.bars.length) ? [{ name: "Paid holiday", className: "pd-holiday" }] : []),
+    ...p.categories.filter((c) => colors.has(c.color)).map((c) => ({ name: c.name, color: c.color })),
+  ];
+}
+
 /** The year, month by month. Picking a day shows what it is, and opens it in the Day view. */
 function Months({ planner, today, selected, onPick }: { planner: PlannerYear; today: string; selected: string; onPick: (date: string) => void }) {
   const byDate = new Map<string, PlannerDay>(planner.days.map((d) => [d.date, d]));
   const picked = selected.startsWith(`${planner.year}-`) ? selected : null;
+  const [tip, setTip] = useState<Tip | null>(null);
+  const key = legend(planner);
+  // The label belongs to a spot on screen, so it goes when that moves.
+  useEffect(() => {
+    if (!tip) return;
+    const hide = () => setTip(null);
+    window.addEventListener("scroll", hide, true);
+    return () => window.removeEventListener("scroll", hide, true);
+  }, [tip]);
+  const show = (el: HTMLElement, day: PlannerDay | undefined) => {
+    if (!day) return setTip(null);
+    const box = el.getBoundingClientRect();
+    setTip({ day, x: Math.min(Math.max(box.left + box.width / 2, 130), window.innerWidth - 130), y: box.top, bottom: box.bottom });
+  };
   return (
     <section aria-label={`Days off in ${planner.year}`}>
-      <ul className="planner-legend small muted">
-        <li><i className="pd-pto" /> PTO</li>
-        <li><i className="pd-sick" /> Sick</li>
-        <li><i className="pd-off" /> Trip, day off</li>
-        <li><i className="pd-work" /> Trip, working</li>
-        <li><i className="pd-holiday" /> Paid holiday</li>
-        <li><i className="pd-wfh" /> Work from home</li>
-        <li><i className="pd-weekend" /> Weekend</li>
-        {planner.categories.map((c) => (
-          <li key={c.name}><i style={{ background: c.color }} /> {c.name}</li>
-        ))}
-      </ul>
+      {key.length > 0 && (
+        <ul className="planner-legend muted">
+          {key.map((k) => (
+            <li key={k.name}><i className={k.className} style={{ background: k.color }} /> {k.name}</li>
+          ))}
+        </ul>
+      )}
       <div className="planner-months">
         {Array.from({ length: 12 }, (_, m) => {
           const first = new Date(Date.UTC(planner.year, m, 1));
@@ -293,17 +320,20 @@ function Months({ planner, today, selected, onPick }: { planner: PlannerYear; to
                       key={date}
                       style={{ ...(i === 0 && { gridColumnStart: weekday + 1 }), ...(day?.bars.length && { background: split([...(day.state ? STATE_COLORS[day.state] : []), ...day.bars]) }) }}
                       className={["planner-day", day?.state && `pd-${day.state}`, day?.holiday && "pd-holiday", day?.wfh && "pd-wfh", !day?.state && (weekday === 0 || weekday === 6) && "pd-weekend", day?.bars.length && "filled", date === today && "today", date === picked && "picked"].filter(Boolean).join(" ")}
-                      title={label}
                       aria-label={label}
                       aria-pressed={date === picked}
                       onClick={() => onPick(date)}
+                      onPointerEnter={(e) => e.pointerType === "mouse" && show(e.currentTarget, day)}
+                      onPointerLeave={() => setTip(null)}
+                      onFocus={(e) => e.currentTarget.matches(":focus-visible") && show(e.currentTarget, day)}
+                      onBlur={() => setTip(null)}
                     >
                       {i + 1}
                     </button>
                   );
                 })}
               </div>
-              {/* Under its own month, so it's in sight wherever you tapped. */}
+              {/* For touch screens, where there's no hovering. Under its own month, so it's in sight wherever you tapped. */}
               {picked && Number(picked.slice(5, 7)) === m + 1 && (
                 <p className="planner-picked small" role="status">
                   <strong>{formatDateKey(picked)}</strong>: {byDate.get(picked)?.label ?? "nothing planned"}
@@ -313,6 +343,14 @@ function Months({ planner, today, selected, onPick }: { planner: PlannerYear; to
           );
         })}
       </div>
+      {tip && createPortal(
+        // On the page itself, so the box doesn't cut it off. Below the day when there's no room above.
+        <div className={`planner-tip ${tip.y < 90 ? "below" : ""}`} style={{ left: tip.x, top: tip.y < 90 ? tip.bottom : tip.y }} aria-hidden>
+          <strong>{formatDateKey(tip.day.date)}</strong>
+          {tip.day.label}
+        </div>,
+        document.body,
+      )}
     </section>
   );
 }
