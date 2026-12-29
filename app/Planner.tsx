@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { formatDateKey, localDateKey, money } from "@/lib/time";
 import type { PlannerDay, PlannerDayState, PlannerStatus, PlannerYear } from "@/lib/types";
@@ -255,10 +255,13 @@ const STATE_COLORS: Record<PlannerDayState, string[]> = {
 /** Equal diagonal stripes, one per color, as on the planner. */
 const split = (colors: string[]) => `linear-gradient(135deg, ${colors.map((c, i) => `${c} ${(i / colors.length) * 100}% ${((i + 1) / colors.length) * 100}%`).join(", ")})`;
 
+/** A day's categories that fill it, leaving out the outlined ones. */
+const fillsOf = (day: PlannerDay) => day.bars.filter((c) => !day.boxes?.includes(c));
+
 type Tip = { day: PlannerDay; x: number; y: number; bottom: number };
 
 /** Only what's on this year's calendar; hovering a day says the rest. */
-function legend(p: PlannerYear): { name: string; className?: string; color?: string }[] {
+function legend(p: PlannerYear): { name: string; className?: string; color?: string; box?: boolean }[] {
   const has = (...states: PlannerDayState[]) => p.days.some((d) => d.state && states.includes(d.state));
   const colors = new Set(p.days.flatMap((d) => d.bars));
   return [
@@ -267,8 +270,8 @@ function legend(p: PlannerYear): { name: string; className?: string; color?: str
     ...(has("off") ? [{ name: "Trip, day off", className: "pd-off" }] : []),
     ...(has("work") ? [{ name: "Trip, working", className: "pd-work" }] : []),
     // Holidays entered under a category already show in its color.
-    ...(p.days.some((d) => d.holiday && !d.bars.length) ? [{ name: "Paid holiday", className: "pd-holiday" }] : []),
-    ...p.categories.filter((c) => colors.has(c.color)).map((c) => ({ name: c.name, color: c.color })),
+    ...(p.days.some((d) => d.holiday && !fillsOf(d).length) ? [{ name: "Paid holiday", className: "pd-holiday" }] : []),
+    ...p.categories.filter((c) => colors.has(c.color)).map((c) => ({ name: c.name, color: c.color, box: c.box })),
   ];
 }
 
@@ -295,7 +298,7 @@ function Months({ planner, today, selected, onPick }: { planner: PlannerYear; to
       {key.length > 0 && (
         <ul className="planner-legend muted">
           {key.map((k) => (
-            <li key={k.name}><i className={k.className} style={{ background: k.color }} /> {k.name}</li>
+            <li key={k.name}><i className={k.box ? "pd-box" : k.className} style={k.box ? ({ "--box": k.color } as CSSProperties) : { background: k.color }} /> {k.name}</li>
           ))}
         </ul>
       )}
@@ -313,13 +316,15 @@ function Months({ planner, today, selected, onPick }: { planner: PlannerYear; to
                 {Array.from({ length }, (_, i) => {
                   const date = `${planner.year}-${pad(m + 1)}-${pad(i + 1)}`;
                   const day = byDate.get(date);
+                  const fills = day ? fillsOf(day) : [];
+                  const box = day?.boxes?.[0];
                   const label = `${formatDateKey(date)}${day ? `: ${day.label}` : ""}`;
                   const weekday = (first.getUTCDay() + i) % 7;
                   return (
                     <button
                       key={date}
-                      style={{ ...(i === 0 && { gridColumnStart: weekday + 1 }), ...(day?.bars.length && { background: split([...(day.state ? STATE_COLORS[day.state] : []), ...day.bars]) }) }}
-                      className={["planner-day", day?.state && `pd-${day.state}`, day?.holiday && "pd-holiday", day?.wfh && "pd-wfh", !day?.state && (weekday === 0 || weekday === 6) && "pd-weekend", day?.bars.length && "filled", date === today && "today", date === picked && "picked"].filter(Boolean).join(" ")}
+                      style={{ ...(i === 0 && { gridColumnStart: weekday + 1 }), ...(fills.length > 0 && { background: split([...(day?.state ? STATE_COLORS[day.state] : []), ...fills]) }), ...(box && { "--box": box }) } as CSSProperties}
+                      className={["planner-day", day?.state && `pd-${day.state}`, day?.holiday && "pd-holiday", day?.wfh && "pd-wfh", !day?.state && (weekday === 0 || weekday === 6) && "pd-weekend", fills.length > 0 && "filled", box && "pd-box", date === today && "today", date === picked && "picked"].filter(Boolean).join(" ")}
                       aria-label={label}
                       aria-pressed={date === picked}
                       onClick={() => onPick(date)}

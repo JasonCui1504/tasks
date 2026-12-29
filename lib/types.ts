@@ -346,6 +346,8 @@ export type PlannerDay = {
   label: string;
   /** Colors of the calendar categories on that day. */
   bars: string[];
+  /** The ones in `bars` drawn as an outline around the day instead of filling it. */
+  boxes?: string[];
 };
 
 type PlannerBalance = { used: number; left?: number; shortOn?: string };
@@ -360,7 +362,8 @@ export type PlannerYear = {
   /** Only days with something on them. */
   days: PlannerDay[];
   holidays: { date: string; name: string }[];
-  categories: { name: string; color: string }[];
+  /** `box`: drawn as an outline. */
+  categories: { name: string; color: string; box?: boolean }[];
   trips: { id: string; name: string; startDate: string; endDate: string; included: boolean; pto: number; left?: number; status: string }[];
   entries: { id: string; name: string; category: string; color: string; start: string; end: string; uses: "none" | "off" | "wfh" | "sick" | "pto" }[];
   breaks: { start: string; end: string; days: number; pto: number }[];

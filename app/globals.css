@@ -2787,6 +2787,9 @@ button.info-tile:hover {
 .pd-wfh { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .pd-weekend { background: rgb(176 200 184 / 11%); }
 .pd-holiday { box-shadow: inset 0 0 0 1.5px var(--text); }
+/* An outlined category, such as Flights. The inner edge sets it apart from a filled day, or is the paid holiday's own outline. */
+.pd-box { box-shadow: inset 0 0 0 2px var(--box), inset 0 0 0 3.5px var(--surface); }
+.pd-box.pd-holiday { box-shadow: inset 0 0 0 2px var(--box), inset 0 0 0 3.5px var(--text); }
 .planner-day:is(.pd-pto, .pd-off, .pd-work, .pd-sick, .pd-half, .filled) {
   color: #0d1110;
   font-weight: 600;
